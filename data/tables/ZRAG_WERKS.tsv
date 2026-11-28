@@ -1,0 +1,27 @@
+MANDT	WERKS	NAME1	FUEL_GRP	GRP_TXT	API_CD
+001	ANTH	무연탄	COAL	석탄	
+001	BIOG	바이오가스	RENEW	신재생	
+001	BIOL	바이오중유	RENEW	신재생	
+001	BIOM	바이오매스	RENEW	신재생	
+001	BITC	유연탄	COAL	석탄	
+001	BSRF	바이오SRF	OTHER	기타	
+001	BYGS	부생가스	RENEW	신재생	
+001	DESL	경유	OIL	유류	
+001	DREN	급전가능 재생에너지	OTHER	기타	
+001	ESS	전기저장장치(비중앙)	OTHER	기타	
+001	ETC	기타	OTHER	기타	
+001	FCEL	연료전지	RENEW	신재생	
+001	GPRS	가스압	OTHER	기타	
+001	HFO	중유	OIL	유류	
+001	HYDR	수력	RENEW	신재생	
+001	IGCC	IGCC	RENEW	신재생	
+001	LFG	매립가스	RENEW	신재생	
+001	LNG	LNG	GAS	가스	
+001	LPG	LPG	OTHER	기타	
+001	NUCL	원자력	NUCLEAR	원자력	
+001	OCEN	해양에너지	RENEW	신재생	
+001	PUMP	양수	PUMPED	양수	
+001	SHYD	소수력	RENEW	신재생	
+001	SOLR	태양광	RENEW	신재생	
+001	WAST	폐기물	RENEW	신재생	
+001	WIND	풍력	RENEW	신재생	

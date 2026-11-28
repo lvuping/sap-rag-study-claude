@@ -1,0 +1,10 @@
+# 비밀 값
+.env
+
+# 만들어지는 것
+data/sap.db
+data/sap.db-*
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

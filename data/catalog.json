@@ -1,0 +1,449 @@
+[
+  {
+    "key": "pp_plan",
+    "domain": "PP",
+    "title": "발전 계획(수요예측) 조회",
+    "description": "한국전력거래소 하루전 수요예측을 생산계획으로 본 전국 일자·시간별 계획 물량(MW, 육지·제주)",
+    "examples": [
+      "오늘 발전 계획 어떻게 돼?",
+      "내일 전력 수요 예측 보여줘",
+      "이번 주 생산 계획 물량 알려줘",
+      "시간대별 발전 계획 보여줘"
+    ],
+    "sql": "SELECT BUDAT, HOUR_NO, PLAN_LAND, PLAN_JEJU, PLAN_QTY\n  FROM ZRAG_PP_DMD\n WHERE MANDT = '001'\n   AND BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n ORDER BY BUDAT, HOUR_NO",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      }
+    ]
+  },
+  {
+    "key": "pp_actual",
+    "domain": "PP",
+    "title": "발전원별 발전 실적",
+    "description": "발전원(플랜트)별 일자 실제 전력거래량(MWh, 송전단)",
+    "examples": [
+      "이번 주 LNG 발전 실적은?",
+      "어제 석탄 발전량 얼마야?",
+      "지난달 원자력 생산 실적 보여줘",
+      "발전원별 실적 조회"
+    ],
+    "sql": "SELECT p.BUDAT, w.NAME1 AS PLANT, w.GRP_TXT, SUM(p.ACT_QTY) AS ACT_MWH\n  FROM ZRAG_PP_HOUR p\n  JOIN ZRAG_WERKS w ON w.MANDT = p.MANDT AND w.WERKS = p.WERKS\n WHERE p.MANDT = '001'\n   AND p.BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n   AND (:WERKS = '*' OR p.WERKS = :WERKS)\n   AND (:FUEL_GRP = '*' OR w.FUEL_GRP = :FUEL_GRP)\n GROUP BY p.BUDAT, w.NAME1, w.GRP_TXT\n ORDER BY p.BUDAT, ACT_MWH DESC",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      },
+      {
+        "name": "WERKS",
+        "type": "string",
+        "description": "발전원 코드(ZRAG_WERKS, 예 NUCL 원자력, BITC 유연탄, ANTH 무연탄, LNG, SOLR 태양광, WIND 풍력, HYDR 수력, PUMP 양수), 전체는 *",
+        "default": "*"
+      },
+      {
+        "name": "FUEL_GRP",
+        "type": "string",
+        "description": "발전원 묶음 코드: NUCLEAR(원자력)/COAL(석탄)/GAS(가스)/OIL(유류)/PUMPED(양수)/RENEW(신재생)/OTHER(기타), 전체는 *",
+        "default": "*"
+      }
+    ]
+  },
+  {
+    "key": "pp_plan_vs_actual",
+    "domain": "PP",
+    "title": "계획 대비 실적(달성률)",
+    "description": "전국 일자별 계획(수요예측)과 실적(발전원별 거래량 합계), 달성률(%)과 차이. 발전원별 계획은 공개되지 않아 전국 단위만 있음",
+    "examples": [
+      "지난달 계획 대비 실적 어땠어?",
+      "이번 주 계획 달성률 알려줘",
+      "예측과 실제 수요 차이가 얼마나 났어?",
+      "계획보다 실적이 많이 벗어난 날"
+    ],
+    "sql": "SELECT BUDAT,\n       SUM(PLAN_QTY)  AS PLAN_MWH,\n       SUM(ACT_TRADE) AS ACT_MWH,\n       SUM(ACT_TRADE) - SUM(PLAN_QTY) AS DIFF_MWH,\n       ROUND(SUM(ACT_TRADE) / NULLIF(SUM(PLAN_QTY), 0) * 100, 1) AS ACHV_PCT\n  FROM ZRAG_PP_DMD\n WHERE MANDT = '001'\n   AND BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n   AND ACT_TRADE > 0\n GROUP BY BUDAT\n ORDER BY BUDAT",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      }
+    ]
+  },
+  {
+    "key": "pp_peak",
+    "domain": "PP",
+    "title": "최대 수요 시간대(피크)",
+    "description": "기간 안에서 전국 전력 수요(실적)가 가장 컸던 시간 순위",
+    "examples": [
+      "어제 전력 수요가 가장 많았던 시간은?",
+      "이번 달 피크 부하 언제였어?",
+      "하루 중 최대 수요 시간대 보여줘"
+    ],
+    "sql": "SELECT BUDAT, HOUR_NO, ACT_DEMAND, PLAN_QTY\n  FROM ZRAG_PP_DMD\n WHERE MANDT = '001'\n   AND BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n   AND ACT_DEMAND > 0\n ORDER BY ACT_DEMAND DESC\n LIMIT :TOP_N",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      },
+      {
+        "name": "TOP_N",
+        "type": "int",
+        "description": "상위 몇 개",
+        "default": "10"
+      }
+    ]
+  },
+  {
+    "key": "pp_utilization",
+    "domain": "PP",
+    "title": "발전원별 가동률(설비용량 대비 실적)",
+    "description": "발전원별 설비용량(MW) 대비 실제 거래량으로 계산한 가동률(%)",
+    "examples": [
+      "이번 주 원자력 가동률 알려줘",
+      "발전원별 이용률 비교해줘",
+      "설비 대비 얼마나 돌렸어?"
+    ],
+    "sql": "SELECT w.NAME1 AS PLANT, w.GRP_TXT,\n       SUM(p.ACT_QTY) AS ACT_MWH,\n       SUM(p.CAP_QTY) AS CAP_MWH,\n       ROUND(SUM(p.ACT_QTY) / NULLIF(SUM(p.CAP_QTY), 0) * 100, 1) AS UTIL_PCT\n  FROM ZRAG_PP_HOUR p\n  JOIN ZRAG_WERKS w ON w.MANDT = p.MANDT AND w.WERKS = p.WERKS\n WHERE p.MANDT = '001'\n   AND p.BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n   AND p.CAP_QTY > 0\n   AND (:FUEL_GRP = '*' OR w.FUEL_GRP = :FUEL_GRP)\n GROUP BY w.NAME1, w.GRP_TXT\n ORDER BY UTIL_PCT DESC",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      },
+      {
+        "name": "FUEL_GRP",
+        "type": "string",
+        "description": "발전원 묶음 코드: NUCLEAR(원자력)/COAL(석탄)/GAS(가스)/OIL(유류)/PUMPED(양수)/RENEW(신재생)/OTHER(기타), 전체는 *",
+        "default": "*"
+      }
+    ]
+  },
+  {
+    "key": "pp_mix",
+    "domain": "PP",
+    "title": "발전원 구성비(전원 믹스)",
+    "description": "기간 동안 발전원별 발전량과 전체 대비 비중(%)",
+    "examples": [
+      "지난달 발전원별 비중 보여줘",
+      "신재생 발전 비율이 얼마나 돼?",
+      "이번 주 전원 믹스 알려줘"
+    ],
+    "sql": "SELECT w.GRP_TXT, SUM(p.ACT_QTY) AS ACT_MWH,\n       ROUND(SUM(p.ACT_QTY) * 100 / SUM(SUM(p.ACT_QTY)) OVER (), 1) AS SHARE_PCT\n  FROM ZRAG_PP_HOUR p\n  JOIN ZRAG_WERKS w ON w.MANDT = p.MANDT AND w.WERKS = p.WERKS\n WHERE p.MANDT = '001'\n   AND p.BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n GROUP BY w.GRP_TXT\n ORDER BY ACT_MWH DESC",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      }
+    ]
+  },
+  {
+    "key": "pp_monthly",
+    "domain": "PP",
+    "title": "월별 발전량 추이",
+    "description": "월 단위 발전원 묶음별 입찰량(가용)과 거래량(실적) 추이, 연도 비교에 사용",
+    "examples": [
+      "올해 월별 발전량 추이 보여줘",
+      "최근 12개월 발전 실적 흐름",
+      "작년이랑 월별 발전량 비교해줘"
+    ],
+    "sql": "SELECT SPMON, FUEL_GRP, BID_QTY AS BID_GWH, ACT_QTY AS ACT_GWH\n  FROM ZRAG_PP_MONTH\n WHERE MANDT = '001'\n   AND SPMON BETWEEN SUBSTRING(:FROM_DATE, 1, 6) AND SUBSTRING(:TO_DATE, 1, 6)\n   AND (:FUEL_GRP = '*' OR FUEL_GRP = :FUEL_GRP)\n ORDER BY SPMON, FUEL_GRP",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      },
+      {
+        "name": "FUEL_GRP",
+        "type": "string",
+        "description": "발전원 묶음 코드: NUCLEAR(원자력)/COAL(석탄)/GAS(가스)/OIL(유류)/PUMPED(양수)/RENEW(신재생)/OTHER(기타), 전체는 *",
+        "default": "*"
+      }
+    ]
+  },
+  {
+    "key": "smp_price",
+    "domain": "PP",
+    "title": "SMP(전력 도매가격) 조회",
+    "description": "계통한계가격 SMP(원/kWh)의 시간별 값과 추이",
+    "examples": [
+      "어제 SMP가 제일 비쌌던 시간은?",
+      "이번 주 전력 도매가격 추이",
+      "지난달 평균 SMP 알려줘",
+      "전기 단가 시간대별로 보여줘"
+    ],
+    "sql": "SELECT BUDAT, HOUR_NO, AREA, SMP\n  FROM ZRAG_SMP\n WHERE MANDT = '001'\n   AND BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n   AND AREA = :AREA\n ORDER BY BUDAT, HOUR_NO",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      },
+      {
+        "name": "AREA",
+        "type": "string",
+        "description": "LAND(육지) 또는 JEJU(제주)",
+        "default": "LAND"
+      }
+    ]
+  },
+  {
+    "key": "mm_gr_volume",
+    "domain": "MM",
+    "title": "품목별 반입량(입고) 조회",
+    "description": "가락시장 품목별 일자 반입량(입고 수량, kg)",
+    "examples": [
+      "이번 주 배추 반입량 알려줘",
+      "어제 사과 얼마나 들어왔어?",
+      "지난달 양파 입고 물량",
+      "품목별 반입량 보여줘"
+    ],
+    "sql": "SELECT g.BUDAT, m.MAKTX AS ITEM, SUM(g.MENGE) AS MENGE_KG\n  FROM ZRAG_MM_GR g\n  JOIN ZRAG_MATNR m ON m.MANDT = g.MANDT AND m.MATNR = g.MATNR\n WHERE g.MANDT = '001'\n   AND g.BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n   AND (:MATNR = '*' OR g.MATNR = :MATNR)\n GROUP BY g.BUDAT, m.MAKTX\n ORDER BY g.BUDAT, MENGE_KG DESC",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      },
+      {
+        "name": "MATNR",
+        "type": "string",
+        "description": "품목 코드(ZRAG_MATNR, 가락시장 5자리 품목코드, 예 21100 배추, 41100 사과), 전체는 *",
+        "default": "*"
+      }
+    ]
+  },
+  {
+    "key": "mm_price_trend",
+    "domain": "MM",
+    "title": "품목 단가(경락가) 추이",
+    "description": "품목별 일자 평균 경락 단가(원/kg) 추이",
+    "examples": [
+      "이번 주 배추 매입단가 추이",
+      "지난달 양파 가격 흐름 보여줘",
+      "사과 경락가 요즘 어때?",
+      "무 단가 일별로 보여줘"
+    ],
+    "sql": "SELECT g.BUDAT, m.MAKTX AS ITEM,\n       ROUND(SUM(g.DMBTR) / NULLIF(SUM(g.MENGE), 0), 0) AS PRICE_KRW_KG\n  FROM ZRAG_MM_GR g\n  JOIN ZRAG_MATNR m ON m.MANDT = g.MANDT AND m.MATNR = g.MATNR\n WHERE g.MANDT = '001'\n   AND g.BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n   AND (:MATNR = '*' OR g.MATNR = :MATNR)\n GROUP BY g.BUDAT, m.MAKTX\n ORDER BY g.BUDAT, m.MAKTX",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      },
+      {
+        "name": "MATNR",
+        "type": "string",
+        "description": "품목 코드(ZRAG_MATNR, 가락시장 5자리 품목코드, 예 21100 배추, 41100 사과), 전체는 *",
+        "default": "*"
+      }
+    ]
+  },
+  {
+    "key": "mm_price_rank",
+    "domain": "MM",
+    "title": "단가 상승·하락 순위",
+    "description": "이번 기간과 비교 기간의 평균 단가를 비교한 품목별 등락률 순위",
+    "examples": [
+      "단가가 가장 많이 오른 품목 5개",
+      "지난주보다 싸진 품목 알려줘",
+      "이번 달 가격 급등 품목"
+    ],
+    "sql": "WITH cur AS (\n  SELECT MATNR, SUM(DMBTR) / NULLIF(SUM(MENGE), 0) AS PRICE\n    FROM ZRAG_MM_GR\n   WHERE MANDT = '001' AND BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n   GROUP BY MATNR\n), prev AS (\n  SELECT MATNR, SUM(DMBTR) / NULLIF(SUM(MENGE), 0) AS PRICE\n    FROM ZRAG_MM_GR\n   WHERE MANDT = '001' AND BUDAT BETWEEN :PREV_FROM AND :PREV_TO\n   GROUP BY MATNR\n)\nSELECT m.MAKTX AS ITEM,\n       ROUND(prev.PRICE, 0) AS PREV_PRICE,\n       ROUND(cur.PRICE, 0)  AS CUR_PRICE,\n       ROUND((cur.PRICE - prev.PRICE) / prev.PRICE * 100, 1) AS CHANGE_PCT\n  FROM cur\n  JOIN prev ON prev.MATNR = cur.MATNR\n  JOIN ZRAG_MATNR m ON m.MANDT = '001' AND m.MATNR = cur.MATNR\n ORDER BY CHANGE_PCT DESC\n LIMIT :TOP_N",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "이번 기간 시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "이번 기간 종료일 YYYYMMDD"
+      },
+      {
+        "name": "PREV_FROM",
+        "type": "date",
+        "description": "비교 기간 시작일 YYYYMMDD"
+      },
+      {
+        "name": "PREV_TO",
+        "type": "date",
+        "description": "비교 기간 종료일 YYYYMMDD"
+      },
+      {
+        "name": "TOP_N",
+        "type": "int",
+        "description": "상위 몇 개",
+        "default": "5"
+      }
+    ]
+  },
+  {
+    "key": "mm_origin",
+    "domain": "MM",
+    "title": "산지별 반입 비중",
+    "description": "품목의 출하지(산지, 공급처 LIFNR)별 반입량과 비중(%)",
+    "examples": [
+      "배추는 어느 산지에서 제일 많이 들어와?",
+      "사과 산지별 물량 보여줘",
+      "이번 달 양파 주산지 어디야?"
+    ],
+    "sql": "SELECT l.NAME1 AS ORIGIN, l.REGIO, SUM(g.MENGE) AS MENGE_KG,\n       ROUND(SUM(g.MENGE) * 100 / SUM(SUM(g.MENGE)) OVER (), 1) AS SHARE_PCT\n  FROM ZRAG_MM_GR g\n  JOIN ZRAG_LIFNR l ON l.MANDT = g.MANDT AND l.LIFNR = g.LIFNR\n WHERE g.MANDT = '001'\n   AND g.BUDAT BETWEEN :FROM_DATE AND :TO_DATE\n   AND g.MATNR = :MATNR\n GROUP BY l.NAME1, l.REGIO\n ORDER BY MENGE_KG DESC",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "종료일 YYYYMMDD"
+      },
+      {
+        "name": "MATNR",
+        "type": "string",
+        "description": "품목 코드(ZRAG_MATNR, 가락시장 5자리 품목코드, 예 21100 배추, 41100 사과)"
+      }
+    ]
+  },
+  {
+    "key": "mm_yoy",
+    "domain": "MM",
+    "title": "전년 동기 대비 반입량",
+    "description": "같은 기간의 올해와 작년 반입량을 품목별로 비교",
+    "examples": [
+      "작년 이맘때보다 배추 물량 늘었어?",
+      "전년 대비 사과 반입량 비교",
+      "작년 같은 달과 입고량 비교해줘"
+    ],
+    "sql": "SELECT m.MAKTX AS ITEM,\n       SUM(CASE WHEN g.BUDAT BETWEEN :FROM_DATE AND :TO_DATE THEN g.MENGE ELSE 0 END) AS CUR_KG,\n       SUM(CASE WHEN g.BUDAT BETWEEN :PREV_FROM AND :PREV_TO THEN g.MENGE ELSE 0 END) AS PREV_KG\n  FROM ZRAG_MM_GR g\n  JOIN ZRAG_MATNR m ON m.MANDT = g.MANDT AND m.MATNR = g.MATNR\n WHERE g.MANDT = '001'\n   AND (g.BUDAT BETWEEN :FROM_DATE AND :TO_DATE OR g.BUDAT BETWEEN :PREV_FROM AND :PREV_TO)\n   AND (:MATNR = '*' OR g.MATNR = :MATNR)\n GROUP BY m.MAKTX\n ORDER BY CUR_KG DESC",
+    "params": [
+      {
+        "name": "FROM_DATE",
+        "type": "date",
+        "description": "올해 기간 시작일 YYYYMMDD"
+      },
+      {
+        "name": "TO_DATE",
+        "type": "date",
+        "description": "올해 기간 종료일 YYYYMMDD"
+      },
+      {
+        "name": "PREV_FROM",
+        "type": "date",
+        "description": "작년 같은 기간 시작일 YYYYMMDD"
+      },
+      {
+        "name": "PREV_TO",
+        "type": "date",
+        "description": "작년 같은 기간 종료일 YYYYMMDD"
+      },
+      {
+        "name": "MATNR",
+        "type": "string",
+        "description": "품목 코드(ZRAG_MATNR, 가락시장 5자리 품목코드, 예 21100 배추, 41100 사과), 전체는 *",
+        "default": "*"
+      }
+    ]
+  },
+  {
+    "key": "pp_plant_master",
+    "domain": "PP",
+    "title": "발전원(플랜트) 목록",
+    "description": "발전원 코드·이름·묶음(원자력/석탄/가스/신재생 등) 기준정보",
+    "examples": [
+      "발전원 종류 뭐가 있어?",
+      "플랜트 코드 목록 보여줘"
+    ],
+    "sql": "SELECT WERKS, NAME1, FUEL_GRP, GRP_TXT\n  FROM ZRAG_WERKS\n WHERE MANDT = '001'\n ORDER BY FUEL_GRP, WERKS",
+    "params": []
+  },
+  {
+    "key": "mm_item_master",
+    "domain": "MM",
+    "title": "품목(자재) 목록",
+    "description": "농산물 품목 코드·이름·분류 기준정보",
+    "examples": [
+      "어떤 품목들이 있어?",
+      "채소류 품목 코드 보여줘",
+      "자재 마스터 조회"
+    ],
+    "sql": "SELECT MATNR, MAKTX, MATKL\n  FROM ZRAG_MATNR\n WHERE MANDT = '001'\n ORDER BY MATKL, MATNR",
+    "params": []
+  },
+  {
+    "key": "mm_vendor_master",
+    "domain": "MM",
+    "title": "출하지(공급처) 목록",
+    "description": "농산물 출하지(산지) 코드·이름·시도 기준정보, SAP 공급처(LIFNR)에 해당",
+    "examples": [
+      "출하지 목록 보여줘",
+      "경상북도 산지 코드 알려줘"
+    ],
+    "sql": "SELECT LIFNR, NAME1, REGIO\n  FROM ZRAG_LIFNR\n WHERE MANDT = '001'\n   AND (:REGIO = '*' OR REGIO = :REGIO)\n ORDER BY REGIO, NAME1",
+    "params": [
+      {
+        "name": "REGIO",
+        "type": "string",
+        "description": "시도 이름, 전체는 *",
+        "default": "*"
+      }
+    ]
+  }
+]

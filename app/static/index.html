@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAP x AI RAG 학습</title>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f1f3f6; --line: #e2e5ea; --text: #1b1f24; --muted: #5f6b7a;
+  --accent: #3b5bdb; --accent-soft: #e7ecff;
+  --step1: #b45309; --step1-soft: #fdf1e3; --step2: #0f766e; --step2-soft: #e3f4f1;
+  --danger: #c92a2a; --danger-soft: #fdecec; --ok: #2b8a3e;
+  --code-bg: #f4f5f7; --key: #7048e8; --str: #2b8a3e; --num: #c2410c;
+  --radius: 10px; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418; --surface: #1a1e24; --surface-2: #222830; --line: #2e353f; --text: #e6e9ee; --muted: #9aa5b4;
+    --accent: #7c95ff; --accent-soft: #232b45;
+    --step1: #f0a24b; --step1-soft: #33261a; --step2: #4fd1c5; --step2-soft: #17302d;
+    --danger: #ff8787; --danger-soft: #3a2124; --ok: #69db7c;
+    --code-bg: #15191e; --key: #b197fc; --str: #8ce99a; --num: #ffa94d;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  min-height: 100vh; display: flex; flex-direction: column;
+}
+button, input, textarea { font: inherit; color: inherit; }
+header {
+  position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px;
+}
+header h1 { font-size: 16px; margin: 0; white-space: nowrap; }
+header .meta { color: var(--muted); font-size: 13px; flex: 1; min-width: 180px; }
+.modes { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 3px; gap: 2px; }
+.modes button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.modes button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .12); font-weight: 600; }
+.ghost { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 13px; }
+main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 16px; }
+.intro { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+.intro h2 { margin: 0 0 6px; font-size: 18px; }
+.intro p { margin: 6px 0; color: var(--muted); }
+.flows { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 14px 0; }
+.flow { border-radius: 8px; padding: 12px; font-size: 13.5px; }
+.flow.s1 { background: var(--step1-soft); } .flow.s2 { background: var(--step2-soft); }
+.flow b { display: block; margin-bottom: 4px; }
+.flow.s1 b { color: var(--step1); } .flow.s2 b { color: var(--step2); }
+.flow ol { margin: 0; padding-left: 18px; }
+.starters h3 { font-size: 13px; color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--surface-2); border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: 13.5px; text-align: left; }
+.chip:hover { border-color: var(--accent); }
+.notice { margin-top: 12px; font-size: 13px; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); }
+details.catalog { margin-top: 12px; font-size: 13.5px; }
+details.catalog ul { columns: 2 260px; margin: 8px 0 0; padding-left: 18px; }
+.thread { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.q { align-self: flex-end; max-width: 80%; background: var(--accent); color: #fff; padding: 8px 14px; border-radius: 14px 14px 4px 14px; }
+.answers { display: grid; gap: 12px; }
+.answers.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
+.diff { font-size: 13px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; padding: 8px 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; min-width: 0; }
+.card.s1 { border-top: 3px solid var(--step1); } .card.s2 { border-top: 3px solid var(--step2); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.s1 .badge { background: var(--step1-soft); color: var(--step1); } .s2 .badge { background: var(--step2-soft); color: var(--step2); }
+.status { font-size: 12.5px; color: var(--muted); }
+.reason { font-size: 15.5px; margin: 4px 0 8px; }
+.chosen { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.chosen code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; font-family: var(--mono); font-size: 12px; }
+.error { background: var(--danger-soft); color: var(--danger); border-radius: 8px; padding: 8px 12px; font-size: 14px; margin: 8px 0; }
+.loading { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.loading::before { content: ""; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.table-wrap { overflow: auto; max-height: 340px; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; }
+th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.rowcount { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; margin: 10px 0 4px; }
+.metric { background: var(--surface-2); border-radius: 8px; padding: 6px 10px; }
+.metric span { display: block; font-size: 11.5px; color: var(--muted); }
+.metric b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.metric small { display: block; color: var(--muted); font-size: 11.5px; }
+details.step { border-top: 1px solid var(--line); padding: 8px 0 0; margin-top: 8px; }
+details.step > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; list-style-position: inside; }
+details.step > summary small { font-weight: 400; color: var(--muted); }
+.step-body { padding-top: 8px; display: grid; gap: 8px; }
+.label { font-size: 12px; color: var(--muted); font-weight: 600; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; }
+.j-key { color: var(--key); } .j-str { color: var(--str); } .j-num { color: var(--num); }
+.rank { display: grid; gap: 4px; }
+.rank-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 54px; gap: 8px; align-items: center; font-size: 13px; }
+.rank-row .bar { height: 6px; background: var(--surface-2); border-radius: 3px; position: relative; margin-top: 3px; }
+.rank-row .bar i { position: absolute; inset: 0 auto 0 0; background: var(--step2); border-radius: 3px; }
+.rank-row .bar .th { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--danger); }
+.rank-row.sent { font-weight: 600; }
+.rank-row small { display: block; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-row .score { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 12px; }
+.composer { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 16px 14px; }
+.composer form { max-width: 1180px; margin: 0 auto; display: flex; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 2px 12px rgb(0 0 0 / .06); }
+.composer input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; padding: 8px 10px; }
+.composer form button { border: 0; background: var(--accent); color: #fff; border-radius: 8px; padding: 8px 16px; cursor: pointer; font-weight: 600; }
+.composer form button:disabled { opacity: .5; cursor: default; }
+.prev-note .ghost { padding: 2px 8px; font-size: 12px; }
+.prev-note { max-width: 1180px; margin: 0 auto 8px; font-size: 12.5px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  header h1 { font-size: 15px; }
+  .modes button { padding: 6px 9px; font-size: 12.5px; }
+  .q { max-width: 92%; }
+  main { padding: 12px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>SAP x AI RAG 학습</h1>
+  <div class="meta" id="meta">불러오는 중…</div>
+  <div class="modes" role="group" aria-label="처리 방식">
+    <button data-mode="prompt" aria-pressed="false">1단계 · 임베딩 없이</button>
+    <button data-mode="embedding" aria-pressed="false">2단계 · 임베딩</button>
+    <button data-mode="both" aria-pressed="true">비교</button>
+  </div>
+  <button class="ghost" id="reset" title="이전 질문 기억을 지운다">새 대화</button>
+</header>
+
+<main>
+  <section class="intro" id="intro">
+    <h2>같은 질문, 두 가지 방법</h2>
+    <p>질문을 보내면 서버가 <b>시스템 프롬프트 + 질문</b>을 Claude API로 보내고, Claude는 정해진 모양의 <b>JSON</b>(어느 SQL을 어떤 값으로 실행할지)을 돌려줍니다. 서버는 그 SQL을 SQLite(SAP 대신)에서 실행해 표로 보여 줍니다.</p>
+    <div class="flows">
+      <div class="flow s1"><b>1단계 · 임베딩 없이</b><ol><li>SQL 카탈로그 16개를 <u>전부</u> 시스템 프롬프트에 넣는다</li><li>Claude가 하나를 고르고 값을 채운 JSON</li><li>검증 → 실행 → 표</li></ol></div>
+      <div class="flow s2"><b>2단계 · 임베딩 사용</b><ol><li>질문을 벡터로 바꿔 <u>비슷한 3개</u>만 찾는다</li><li>그 3개만 넣어 Claude에게 보낸다 (점수가 낮으면 부르지 않음)</li><li>검증 → 실행 → 표</li></ol></div>
+    </div>
+    <p>각 답 아래의 <b>①~④</b>를 펼치면 실제로 보낸 요청과 받은 JSON이 그대로 나옵니다. 위의 <b>비교</b>는 두 방법을 동시에 돌려 토큰·시간·비용을 나란히 보여 줍니다.</p>
+    <div class="starters" id="starters"></div>
+    <div class="notice" id="embed-notice" hidden></div>
+    <details class="catalog"><summary>SQL 카탈로그 16개 보기</summary><ul id="catalog"></ul></details>
+  </section>
+  <div class="thread" id="thread"></div>
+</main>
+
+<div class="composer">
+  <div class="prev-note" id="prev-note" hidden></div>
+  <form id="form">
+    <input id="input" placeholder="예: 지난달 원자력 가동률 알려줘" autocomplete="off" maxlength="500" aria-label="질문">
+    <button id="send">보내기</button>
+  </form>
+</div>
+
+<script>
+// ── 상태 ───────────────────────────────────────────────────────────
+let META = null;
+let mode = "both";                       // "prompt" | "embedding" | "both"
+let prev = { prompt: null, embedding: null }; // 이어서 묻기용: 방식마다 마지막으로 고른 항목
+const NAMES = { prompt: "1단계 · 임베딩 없이", embedding: "2단계 · 임베딩" };
+const STAGE = { data: "데이터 준비", search: "임베딩 검색", claude: "Claude 호출", validate: "값 검증", sql: "SQL 실행" };
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (n) => Number(n).toLocaleString("ko-KR");
+const dash = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+
+// ── 시작: 서버 정보 ──────────────────────────────────────────────────
+async function init() {
+  const res = await fetch("/api/meta");
+  META = await res.json();
+  if (!res.ok) {
+    $("#meta").textContent = "준비가 덜 됐습니다";
+    $("#intro").innerHTML = `<h2>서버 준비가 덜 됐습니다</h2><p>${esc(META.error)}</p>`;
+    return;
+  }
+  const e = META.embedding;
+  $("#meta").textContent = `기준일 ${dash(META.base_date)} · ${META.claude_model} · 임베딩 ${e.name}`;
+  $("#starters").innerHTML = Object.entries(META.starters).map(([group, qs]) =>
+    `<h3>${esc(group)}</h3><div class="chips">${qs.map((q) => `<button class="chip">${esc(q)}</button>`).join("")}</div>`).join("");
+  $("#catalog").innerHTML = META.catalog.map((c) => `<li><b>${esc(c.domain)}</b> ${esc(c.title)} <code>${esc(c.key)}</code></li>`).join("");
+  const note = !e.index ? `2단계 색인이 없습니다. <code>uv run scripts/build_index.py</code>를 실행하세요.`
+    : !e.package ? `임베딩 패키지가 없어 2단계는 <b>예시 질문만</b> 됩니다(미리 계산한 벡터). 아무 질문이나 하려면 <code>uv sync --extra embed</code>(pip: <code>pip install -r requirements-embed.txt</code>) 후 모델(${esc(e.size)})을 받으세요.`
+    : !e.downloaded ? `임베딩 모델(${esc(e.model)}, ${esc(e.size)})이 없어 2단계는 <b>예시 질문만</b> 됩니다. <code>uv run scripts/download_model.py</code>로 받으면 아무 질문이나 됩니다.`
+    : "";
+  if (note) { $("#embed-notice").innerHTML = note; $("#embed-notice").hidden = false; }
+}
+
+// ── 질문 보내기 ─────────────────────────────────────────────────────
+// 서버에 보내는 것은 질문, 방식, 이전 항목뿐이다. 프롬프트는 서버가 만든다
+async function askServer(question, m) {
+  const res = await fetch("/api/ask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, mode: m, prev: prev[m] }),
+  });
+  if (!res.ok) return { mode: m, error: { stage: "server", message: `서버 오류 ${res.status}: ${await res.text()}` }, timing: {} };
+  return res.json();
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question) return;
+  $("#intro").hidden = true;
+  const modes = mode === "both" ? ["prompt", "embedding"] : [mode];
+  const turn = document.createElement("div");
+  turn.className = "turn";
+  turn.innerHTML = `<div class="thread"><div class="q">${esc(question)}</div>
+    <div class="answers ${modes.length > 1 ? "two" : ""}">${modes.map((m) =>
+      `<div class="card ${m === "prompt" ? "s1" : "s2"}" data-mode="${m}"><div class="card-head"><span class="badge">${NAMES[m]}</span></div><div class="loading">${m === "embedding" ? "검색하고 Claude에게 묻는 중…" : "Claude에게 묻는 중…"}</div></div>`).join("")}</div></div>`;
+  $("#thread").append(turn);
+  turn.scrollIntoView({ behavior: "smooth", block: "start" });
+  setBusy(true);
+
+  // 비교 모드는 두 요청을 동시에 보낸다
+  const results = await Promise.all(modes.map(async (m) => {
+    const r = await askServer(question, m).catch((err) => ({ mode: m, error: { stage: "network", message: String(err) }, timing: {} }));
+    turn.querySelector(`.card[data-mode="${m}"]`).outerHTML = renderCard(r);
+    if (r.sql) prev[m] = { question, key: r.sql.key, params: Object.fromEntries(Object.entries(r.sql.params).map(([k, v]) => [k, String(v)])) };
+    return r;
+  }));
+  if (results.length === 2) turn.querySelector(".answers").insertAdjacentHTML("beforebegin", renderDiff(results));
+  setBusy(false);
+  showPrev();
+}
+
+function setBusy(b) { $("#send").disabled = b; $("#input").disabled = b; if (!b) $("#input").focus(); }
+
+function showPrev() {
+  const p = prev.prompt || prev.embedding;
+  $("#prev-note").hidden = !p;
+  if (p) $("#prev-note").innerHTML = `이어서 묻기: 이전 항목 <code>${esc(p.key)}</code>을 함께 보냅니다 ("그럼 지난달은?" 같은 질문). 새 주제면 <button class="ghost" onclick="resetPrev()">새 대화</button>`;
+}
+function resetPrev() { prev = { prompt: null, embedding: null }; showPrev(); }
+
+// ── 답 카드 그리기 ───────────────────────────────────────────────────
+function renderCard(r) {
+  const cls = r.mode === "prompt" ? "s1" : "s2";
+  const plan = r.plan;
+  let status = "오류", body = "";
+  if (r.error) {
+    body += `<div class="error"><b>${esc(STAGE[r.error.stage] || r.error.stage)}에서 멈춤</b> · ${esc(r.error.message)}</div>`;
+  }
+  if (plan) {
+    status = plan.decision === "no_match" ? "거부" : r.error ? "오류" : "조회 완료";
+    body += `<div class="reason">${esc(plan.reason)}</div>`;
+    if (r.sql) body += `<div class="chosen">고른 항목 <code>${esc(r.sql.key)}</code> ${esc(r.sql.title)}${plan.period_label ? ` · ${esc(plan.period_label)}` : ""}</div>`;
+  }
+  if (r.result) body += renderTable(r.result);
+  body += renderMetrics(r);
+  if (r.search) body += step("① 임베딩 검색", `${esc(r.search.source)} · ${r.search.embed_ms}ms`, renderSearch(r.search, !!r.request), plan?.decision === "no_match" && !r.response);
+  if (r.request) body += step("② Claude에게 보낸 요청", `시스템 프롬프트 ${num(r.request.system[0].text.length)}자 + 사용자 메시지 ${num(r.request.messages[0].content.length)}자`, renderRequest(r.request));
+  if (r.response) body += step("③ Claude가 돌려준 JSON", `${r.response.model} · ${r.timing.llm_ms}ms`, renderResponse(r));
+  if (r.sql) body += step("④ 실행한 SQL", `SQLite · ${r.timing.sql_ms}ms`, renderSql(r.sql));
+  return `<div class="card ${cls}"><div class="card-head"><span class="badge">${NAMES[r.mode]}</span><span class="status">${status} · ${(r.timing.total_ms / 1000 || 0).toFixed(1)}초</span></div>${body}</div>`;
+}
+
+function step(title, sub, inner, open = false) {
+  return `<details class="step" ${open ? "open" : ""}><summary>${title} <small>${sub}</small></summary><div class="step-body">${inner}</div></details>`;
+}
+
+function renderTable(res) {
+  if (!res.rows.length) return `<div class="rowcount">결과 0행 (그 기간에 데이터가 없을 수 있습니다)</div>`;
+  const label = (c) => META.labels[c] || c;
+  const isNum = res.columns.map((_, i) => res.rows.every((row) => row[i] === null || typeof row[i] === "number"));
+  const fmt = (v, i, c) => v === null ? "" : isNum[i] ? num(Math.round(v * 1000) / 1000) : (c === "BUDAT" && /^\d{8}$/.test(v) ? dash(v) : v);
+  const shown = res.rows.slice(0, 100);
+  return `<div class="table-wrap"><table><thead><tr>${res.columns.map((c) => `<th>${esc(label(c))}</th>`).join("")}</tr></thead><tbody>${
+    shown.map((row) => `<tr>${row.map((v, i) => `<td class="${isNum[i] ? "num" : ""}">${esc(fmt(v, i, res.columns[i]))}</td>`).join("")}</tr>`).join("")
+  }</tbody></table></div><div class="rowcount">${num(res.rows.length)}행${res.truncated ? " (1,000행에서 잘림)" : ""}${res.rows.length > 100 ? " 중 앞 100행" : ""}</div>`;
+}
+
+function renderMetrics(r) {
+  const u = r.response?.usage;
+  const items = [];
+  if (u) {
+    const total = u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens;
+    items.push(["입력 토큰", num(total), u.cache_read_input_tokens ? `캐시 읽음 ${num(u.cache_read_input_tokens)}` : u.cache_creation_input_tokens ? `캐시 씀 ${num(u.cache_creation_input_tokens)}` : "캐시 없음"]);
+    items.push(["출력 토큰", num(u.output_tokens), "생각 + JSON"]);
+    items.push(["추정 비용", r.cost_usd != null ? `$${r.cost_usd.toFixed(4)}` : "-", ""]);
+  } else {
+    items.push(["Claude 호출", "안 함", "입력 토큰 0"]);
+  }
+  if (r.mode === "embedding") items.push(["검색", `${r.timing.search_ms ?? 0}ms`, r.search ? "질문 → 벡터 → 점수" : ""]);
+  items.push(["Claude", `${((r.timing.llm_ms || 0) / 1000).toFixed(1)}초`, ""]);
+  return `<div class="metrics">${items.map(([k, v, s]) => `<div class="metric"><span>${k}</span><b>${v}</b>${s ? ` <small>${s}</small>` : ""}</div>`).join("")}</div>`;
+}
+
+function renderSearch(s, sent) {
+  const max = Math.max(1, s.ranking[0].score);
+  const rows = s.ranking.slice(0, 6).map((c, i) => `<div class="rank-row ${sent && i < s.candidates.length ? "sent" : ""}">
+    <span>${i + 1}</span>
+    <div>${esc(c.title)} <code>${esc(c.key)}</code><small>가장 가까운 문장: ${esc(c.matched)}</small>
+      <div class="bar"><i style="width:${Math.max(0, c.score / max) * 100}%"></i><span class="th" style="left:${s.min_score / max * 100}%"></span></div></div>
+    <span class="score">${c.score.toFixed(3)}</span></div>`).join("");
+  const how = sent ? `굵은 ${s.candidates.length}개만 Claude에게 보냈습니다.` : "1위가 기준선보다 낮아 아무것도 보내지 않았습니다.";
+  return `<div class="label">점수 = 질문 벡터와 문장 벡터의 코사인 유사도. ${how} 빨간 선 = 거부 기준 ${s.min_score}</div><div class="rank">${rows}</div>`;
+}
+
+function renderRequest(req) {
+  // 화면에서 보기 쉽게 system / user 글은 따로 보여 주고, 요청 JSON 전체도 그대로 붙인다
+  const { system, messages, ...rest } = req;
+  return `<div class="label">system (시스템 프롬프트 · 지침)</div><pre>${esc(system[0].text)}</pre>
+    <div class="label">messages[0] (사용자 메시지 · 질문)</div><pre>${esc(messages[0].content)}</pre>
+    <div class="label">나머지 요청 필드 (output_config.format = Claude가 지켜야 할 JSON 모양)</div><pre>${jsonHtml(rest)}</pre>`;
+}
+
+function renderResponse(r) {
+  return `<div class="label">content의 text (JSON 글자 그대로를 파싱한 것)</div><pre>${jsonHtml(r.plan)}</pre>
+    <div class="label">usage · stop_reason</div><pre>${jsonHtml({ stop_reason: r.response.stop_reason, usage: r.response.usage, id: r.response.id })}</pre>`;
+}
+
+function renderSql(sql) {
+  return `<div class="label">템플릿 + 값 (읽기용으로 값을 끼워 넣은 모양. 실제 실행은 :이름 자리에 값을 바인딩)</div><pre>${esc(sql.display)}</pre>
+    <div class="label">바인딩한 값</div><pre>${jsonHtml(sql.params)}</pre>`;
+}
+
+function renderDiff([a, b]) {
+  const tok = (r) => { const u = r.response?.usage; return u ? u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens : 0; };
+  const key = (r) => r.plan?.decision === "use_template" ? r.plan.key : "거부";
+  const same = key(a) === key(b);
+  return `<div class="diff">비교 · 고른 항목 ${same ? `<b>같음</b> (${esc(key(a))})` : `<b>다름</b> (1단계 ${esc(key(a))} / 2단계 ${esc(key(b))})`}
+    · 입력 토큰 ${num(tok(a))} vs ${num(tok(b))}
+    · 시간 ${(a.timing.total_ms / 1000).toFixed(1)}초 vs ${(b.timing.total_ms / 1000).toFixed(1)}초
+    · 비용 $${(a.cost_usd || 0).toFixed(4)} vs $${(b.cost_usd || 0).toFixed(4)}</div>`;
+}
+
+// JSON을 색 입혀 보여 주기 (키 · 문자열 · 숫자)
+function jsonHtml(obj) {
+  return esc(JSON.stringify(obj, null, 2)).replace(
+    /(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(-?\d+(?:\.\d+)?)\b/g,
+    (m, str, colon, n) => str ? `<span class="${colon ? "j-key" : "j-str"}">${str}</span>${colon || ""}` : `<span class="j-num">${n}</span>`);
+}
+
+// ── 이벤트 ─────────────────────────────────────────────────────────
+document.querySelectorAll(".modes button").forEach((b) => b.addEventListener("click", () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll(".modes button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+}));
+$("#form").addEventListener("submit", (e) => { e.preventDefault(); const q = $("#input").value; $("#input").value = ""; ask(q); });
+$("#starters").addEventListener("click", (e) => { if (e.target.classList.contains("chip")) ask(e.target.textContent); });
+$("#reset").addEventListener("click", () => { resetPrev(); $("#thread").innerHTML = ""; $("#intro").hidden = false; window.scrollTo(0, 0); });
+init();
+</script>
+</body>
+</html>

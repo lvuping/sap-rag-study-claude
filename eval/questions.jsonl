@@ -1,0 +1,43 @@
+{"q": "오늘 전력 생산 계획 알려줘", "expect": "pp_plan"}
+{"q": "다음 주 전력 수요 전망이 어때?", "expect": "pp_plan"}
+{"q": "모레 시간별 계획량 보여줘", "expect": "pp_plan"}
+{"q": "그제 원자력 발전 실적 몇 MWh였어?", "expect": "pp_actual"}
+{"q": "이번 달 태양광 실제 발전량", "expect": "pp_actual"}
+{"q": "지난주 기준으로 석탄 발전 실적 뽑아줘", "expect": "pp_actual"}
+{"q": "어제 수요예측 정확도 어땠어?", "expect": "pp_plan_vs_actual"}
+{"q": "10월 계획이랑 실제 발전 비교해줘", "expect": "pp_plan_vs_actual"}
+{"q": "계획을 못 채운 날이 있었어?", "expect": "pp_plan_vs_actual"}
+{"q": "이번 주 최대 전력 수요를 기록한 시각", "expect": "pp_peak"}
+{"q": "올여름 피크 시간대 상위 10개", "expect": "pp_peak"}
+{"q": "요즘 LNG 비중이 얼마야?", "expect": "pp_mix"}
+{"q": "발전원 점유율을 파이 차트로 보여줘", "expect": "pp_mix"}
+{"q": "2025년 월별 총 발전량", "expect": "pp_monthly"}
+{"q": "최근 1년 발전량을 월 단위로", "expect": "pp_monthly"}
+{"q": "오늘 전력 시장 가격 얼마야?", "expect": "smp_price"}
+{"q": "지난주 SMP 최고가랑 최저가", "expect": "smp_price"}
+{"q": "계통한계가격 월평균 알려줘", "expect": "smp_price"}
+{"q": "가락시장에 오늘 들어온 배추 물량", "expect": "mm_gr_volume"}
+{"q": "지난주 감자 반입 톤수", "expect": "mm_gr_volume"}
+{"q": "이번 달 대파 입고량", "expect": "mm_gr_volume"}
+{"q": "배추 시세 이번 주 어때?", "expect": "mm_price_trend"}
+{"q": "최근 한 달 사과 평균 경락가격", "expect": "mm_price_trend"}
+{"q": "양파 kg당 가격 추이", "expect": "mm_price_trend"}
+{"q": "가격이 제일 많이 떨어진 채소 3개", "expect": "mm_price_rank"}
+{"q": "지난달 대비 단가 오른 품목 순위", "expect": "mm_price_rank"}
+{"q": "배추 주산지 비중", "expect": "mm_origin"}
+{"q": "감귤 산지별 반입 현황", "expect": "mm_origin"}
+{"q": "작년보다 사과 들어오는 양이 줄었어?", "expect": "mm_yoy"}
+{"q": "전년 동월 대비 양파 물량", "expect": "mm_yoy"}
+{"q": "발전원 코드 알려줘", "expect": "pp_plant_master"}
+{"q": "등록된 농산물 품목 리스트", "expect": "mm_item_master"}
+{"q": "지난달 석탄 설비 이용률", "expect": "pp_utilization"}
+{"q": "원전이 용량 대비 얼마나 돌아갔어?", "expect": "pp_utilization"}
+{"q": "등록된 산지 목록 보여줘", "expect": "mm_vendor_master"}
+{"q": "오늘 서울 날씨 어때?", "expect": null}
+{"q": "직원 급여 총액 알려줘", "expect": null}
+{"q": "구매오더 미입고 건 보여줘", "expect": null}
+{"q": "원달러 환율 얼마야?", "expect": null}
+{"q": "삼성전자 주가 알려줘", "expect": null}
+{"q": "고객별 매출 순위 보여줘", "expect": null}
+{"q": "재고 회전율 계산해줘", "expect": null}
+{"q": "점심 메뉴 추천해줘", "expect": null}
